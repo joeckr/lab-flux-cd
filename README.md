@@ -122,7 +122,10 @@ Commits must follow the [Conventional Commits](https://www.conventionalcommits.o
 - `feat!: breaking change` -> Triggers a **major** release.
 - `chore:`, `docs:`, `ci:`, `test:`, `refactor:` -> Maintenance changes (no release bump).
 
-Upon merging to `main`, the `release.yml` workflow automatically computes the next version, updates `version` and `appVersion` in `deploy/helm/Chart.yaml`, creates a Git tag, publishes a GitHub Release, and packages and pushes the Helm chart to GHCR.
+Upon merging to `main`, the `release.yml` workflow automatically computes the next version, updates `version` and `appVersion` in `deploy/helm/Chart.yaml`, creates a Git tag, publishes a GitHub Release, and runs a Helm packaging dry-run.
+
+> [!IMPORTANT]
+> **Helm Dry-Run Enabled**: Because `deploy/helm/` currently holds the placeholder `lab-service` chart (this repository's live cluster assets are in `bootstrap/` and `clusters/`), the `helm` job in [`.github/workflows/release.yml`](.github/workflows/release.yml) has `dry-run: true` so placeholder charts are not published to GHCR. Remove `dry-run: true` if you replace `deploy/helm/` with a publishable chart.
 
 ## Support
 
