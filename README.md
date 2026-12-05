@@ -1,31 +1,43 @@
-# skeleton-lab-service
+# lab-flux-cd
 
-A starter skeleton repository tailored for rapid experimentation, prototyping, and testing of services in a lab environment (local container runtimes and Kubernetes).
+Kubernetes-native GitOps lab repository for bootstrapping and self-managing **Flux CD** (via Flux Operator) on a hardened Talos homelab cluster, alongside a PSS `restricted` Helm chart (`deploy/helm/`) and local Compose environment (`compose.yml`).
 
-> **Note**: This repository intentionally **does NOT include a Dockerfile**. If a custom image build is required, use an OCI image repository (such as `skeleton-oci-modified`). Lab repositories focus on configuring, deploying, and testing upstream or pre-built container services.
+> **Note**: This repository intentionally **does NOT include a Dockerfile**. If a custom image build is required, use an OCI image repository (such as `skeleton-oci`). Lab repositories focus on configuring, deploying, and testing upstream or pre-built services.
 
 ---
 
 ## Features
 
-- **Helm Chart (`chart/`)**:
-  - Out-of-the-box support for deploying services to Kubernetes.
-  - Parameterized upstream container image (`image:tag`), replica count, and ports.
-  - Standard Kubernetes Ingress support (`networking.k8s.io/v1`).
-  - Secure defaults: non-root execution (`runAsNonRoot: true`), `RuntimeDefault` seccomp profile, and dropping `ALL` capabilities.
-  - Master and control-plane node tolerations for compact lab clusters.
-- **Compose (`compose.yml`)**:
+- **Flux CD Homelab Cluster (`bootstrap/` & `clusters/homelab/`)**:
+  - One-time bootstrap namespace (`bootstrap/namespace.yaml`) with `restricted` Pod Security Admission labels (`enforce`, `audit`, `warn`).
+  - Self-managed `FluxInstance` syncing `clusters/homelab` from Forgejo (`forgejo-auth` secret) with `source-controller` artifact persistence on Longhorn (`5Gi` PVC).
+  - Self-managed Flux Operator `HelmRelease` with Web UI authenticated via Zitadel OIDC (`https://flux.joeckr.dev`) and exposed through a Traefik `Gateway`/`HTTPRoute` fronted by a hardened `cloudflared` Deployment.
+- **Helm Chart (`deploy/helm/`)**:
+  - Single source of truth for Kubernetes lab workloads with PSS `restricted` defaults (`runAsNonRoot: true`, `readOnlyRootFilesystem: true`, `RuntimeDefault` seccomp, `ALL` capabilities dropped).
+- **Local Compose (`compose.yml`)**:
   - Spin up and test the lab service locally in seconds without requiring a cluster.
-  - Pre-configured with port forwarding, and healthchecks.
+- **Structured Documentation (`docs/`)**:
+  - Dedicated documentation directory for deployment guides, GitOps architecture, security standards, and testing workflows outside of the root README.
 - **Environment & Tooling (`mise` & `hk`)**:
-  - `mise.toml`: Tool version management (`helm`, `betterleaks`, `addlicense`, `trivy`, `actionlint`, `shellcheck`, `zizmor`, `hk`, `pkl`, `tombi`, `yamllint`) and convenient task aliases.
-  - `hk.pkl`: Fast git hooks and project checks enforcing Conventional Commits, branch protection, secret scanning (`betterleaks`), Helm linting, workflow linting (`actionlint`), security audits (`zizmor`), YAML linting (`yamllint`), TOML linting (`tombi`), shell checking (`shellcheck`), and license checks (`addlicense`).
+  - `mise.toml`: Tool version management (`helm`, `betterleaks`, `addlicense`, `trivy`, `actionlint`, `shellcheck`, `zizmor`, `hk`, `pkl`, `tombi`, `yamllint`) and task aliases.
+  - `hk.pkl`: Git hooks and checks enforcing Conventional Commits, branch protection, secret scanning (`betterleaks`), Helm linting (`deploy/helm/`), IaC misconfiguration scanning (`trivy config`), workflow linting (`actionlint`), security audits (`zizmor`), YAML/TOML linting, shell checking (`shellcheck`), and license checks.
 - **GitHub Actions CI (`.github/workflows/`)**:
-  - Reusable workflows powered by [`joeckr/ci-templates`](https://github.com/joeckr/ci-templates):
-    - `lint.yml`: Lints GitHub Actions workflow syntax (`actionlint`), Conventional Commits (`commitlint`), and shell scripts (`shellcheck`).
-    - `security.yml`: Scans commits and PRs for secret leaks (`betterleaks`) and workflow security audits (`zizmor`).
-    - `release.yml`: Automated Semantic Versioning, git tagging, release notes, `Chart.yaml` version syncing (`semantic`), and packaging/publishing Helm charts to GitHub Container Registry (GHCR) as OCI artifacts.
+  - Reusable workflows powered by [`joeckr/ci-templates`](https://github.com/joeckr/ci-templates) (`v1.25.0`):
+    - `lint.yml`: Lints GitHub Actions workflows (`actionlint`), Conventional Commits (`commitlint`), and shell scripts (`shellcheck`).
+    - `security.yml`: Scans commits and PRs for secret leaks (`betterleaks`), IaC misconfigurations (`trivy-config` across `deploy/`), and workflow security audits (`zizmor`).
+    - `release.yml`: Automated Semantic Versioning, git tagging, release notes, `deploy/helm/Chart.yaml` version syncing, and publishing the Helm chart to GHCR as an OCI artifact.
     - `test_release.yml`: PR dry-run preview for Semantic Versioning and Helm chart packaging.
+
+---
+
+## Documentation
+
+Extended guides live under [`docs/`](docs/README.md):
+
+- [Deployment Methods](docs/deployment.md) — Flux CD cluster bootstrap ([`bootstrap/README.md`](bootstrap/README.md)), Helm on Kubernetes, and Local Compose.
+- [GitOps (Flux CD & Cluster Reconciliation)](docs/gitops.md) — Self-managing Flux Operator, Forgejo sync, Longhorn PVC, Traefik Gateway + Cloudflare Tunnel, and `HelmRelease` reconciliation.
+- [Security & Hardened Architecture](docs/security.md) — Kubernetes PSS `restricted` compliance matrix, `flux-system` hardening, and hardened Podman setup.
+- [Testing & Validation](docs/testing.md) — 3-tier container/Kubernetes validation workflow and Flux verification.
 
 ---
 
@@ -34,246 +46,42 @@ A starter skeleton repository tailored for rapid experimentation, prototyping, a
 ```text
 .
 ├── .github/
+│   ├── dependabot.yml
 │   └── workflows/
-│       ├── lint.yml             # Lints workflows, commits, and shell scripts
-│       ├── security.yml         # Scans for secrets and audits workflow security
-│       ├── release.yml          # Semantic release and Helm chart publishing to GHCR
-│       └── test_release.yml     # PR dry-run test for releases and chart packaging
-├── chart/
-│   ├── Chart.yaml               # Helm chart definition
-│   ├── values.yaml              # Default configuration values
-│   ├── .helmignore              # Ignore rules for chart packaging
-│   └── templates/
-│       ├── deployment.yaml      # Workload deployment
-│       ├── service.yaml         # Kubernetes Service
-│       └── ingress.yaml         # Kubernetes Ingress
+│       ├── dependabot-auto-merge.yml
+│       ├── lint.yml                 # Lints workflows, commits, and shell scripts
+│       ├── security.yml             # Secret scanning, Trivy config scan, and workflow audits
+│       ├── release.yml              # Semantic release and Helm chart publishing to GHCR
+│       └── test_release.yml         # PR dry-run test for releases and chart packaging
+├── bootstrap/
+│   ├── namespace.yaml               # Restricted PSA flux-system namespace
+│   └── README.md                    # One-time manual Flux bootstrap commands
+├── clusters/
+│   └── homelab/
+│       └── flux-system/             # Self-managed FluxInstance, Operator, PVC, Gateway, cloudflared
+├── deploy/
+│   └── helm/
+│       ├── Chart.yaml               # Helm chart definition
+│       ├── values.yaml              # Default configuration values
+│       ├── .helmignore              # Ignore rules for chart packaging
+│       └── templates/               # Kubernetes manifests (Deployment, Service, Ingress)
+├── docs/
+│   ├── README.md                    # Documentation index
+│   ├── deployment.md                # Flux bootstrap, Helm, and Compose deployment guides
+│   ├── gitops.md                    # Flux CD GitOps architecture and secret management
+│   ├── security.md                  # Hardened container, Podman, and PSS restricted security
+│   └── testing.md                   # Validation and testing tiers
 ├── scripts/
-│   └── template.sh              # Helper script placeholder
-├── compose.yml                  # Local lab service definition
-├── hk.pkl                       # hk git hooks and checks configuration
-├── mise.toml                    # Mise tools and tasks
+│   └── template.sh                  # Helper script placeholder
+├── compose.yml                      # Local lab service definition
+├── hk.pkl                           # hk git hooks and checks configuration
+├── mise.toml                        # Mise tools and tasks
 └── README.md
 ```
 
 ---
 
-## Security & Hardened Image Architecture
-
-Modern hardened Kubernetes environments prioritize workload security and least privilege by enforcing strict runtime constraints. This repository is architected to produce rootless, hardened container images that run out-of-the-box under restricted security standards without requiring root privileges.
-
-### Hardened Container Standards (Kubernetes PSS `restricted`)
-
-Under the Kubernetes **Pod Security Admission (PSA)** `restricted` profile and modern hardened container runtimes:
-- **Must Run As Non-Root**: The pod specification sets `securityContext.runAsNonRoot: true` with a dedicated non-root UID (`USER 1031` or dynamic non-root UID). Containers cannot execute as UID 0.
-- **Arbitrary Dynamic UIDs**: Workload environments may assign dynamic arbitrary non-root UIDs. Files and directories required at runtime are configured with group 0 permissions (`chgrp -R 0` and `chmod -R g+rwX`) so any non-root UID can execute and access required assets.
-- **Drop All Capabilities**: The container specification explicitly drops all Linux capabilities (`capabilities.drop: ["ALL"]`).
-- **Disallow Privilege Escalation**: Pods enforce `securityContext.allowPrivilegeEscalation: false` to prevent child processes from acquiring additional privileges.
-- **RuntimeDefault Seccomp**: Workloads enforce `seccompProfile: { type: RuntimeDefault }` to restrict syscalls to safe defaults.
-- **Credential Protection**: Hardened with `automountServiceAccountToken: false` to avoid leaking Kubernetes API tokens to application containers unless explicitly needed.
-- **Unprivileged Ports**: Containers listen on non-privileged ports (> 1024).
-- **Standard Ingress & Storage**: Uses standard Kubernetes `networking.k8s.io/v1` `Ingress` and standard CSI PersistentVolumeClaims.
-
-### Compliance Matrix
-
-| Security Dimension | Restricted Standard Requirement | Implementation in This Repo |
-|---|---|---|
-| **Workload Execution** | Non-root UID (`runAsNonRoot: true`) | Unprivileged container image (`nginx-unprivileged`) + `runAsNonRoot: true` |
-| **Group Permissions** | GID 0 (`root` group) with `g+rwX` | Configured for arbitrary UIDs and group 0 compatibility |
-| **Capabilities** | Must drop `ALL` capabilities | `capabilities.drop: ["ALL"]` in Helm chart |
-| **Privilege Escalation** | Prohibited (`allowPrivilegeEscalation: false`) | Configured in Helm `securityContext` |
-| **Seccomp Profile** | `RuntimeDefault` or `Localhost` | `seccompProfile: { type: RuntimeDefault }` |
-| **Service Account Token** | Disabled unless required | `automountServiceAccountToken: false` in pod spec |
-| **Port Binding** | Unprivileged (> 1024) | Listens on port `8080` |
-| **Ingress Layer** | Standard Kubernetes Ingress | Kubernetes Ingress (`networking.k8s.io/v1`) |
----
-
-## Local Environment & Podman Setup
-
-To ensure containerized applications and Helm charts tested locally run cleanly when deployed to hardened Kubernetes environments, this repository is designed to be used alongside the Podman configuration in [joeckr/dotfiles](https://github.com/joeckr/dotfiles).
-
-The dotfiles repository provides a centralized [`containers.conf`](https://github.com/joeckr/dotfiles/blob/main/containers/containers.conf) (deployed to `~/.config/containers/containers.conf`) that configures Podman to enforce rootless and hardened container runtime restrictions in testing:
-
-| Security Rule | Podman Configuration | Description |
-|---|---|---|
-| **Random UID (`MustRunAsRange`)** | `userns = "auto"` | Allocates dynamic subordinate UID/GID ranges from `/etc/subuid` and `/etc/subgid`. Containers run unprivileged without mapping host root. |
-| **Drop Capabilities** | `default_capabilities = ["NET_BIND_SERVICE"]` | Drops standard root capabilities (`CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETUID`, `SETGID`, `SYS_CHROOT`, etc.) and permits only `NET_BIND_SERVICE`. |
-| **Disallow Privileged** | `privileged = false` | Disallows privileged container execution by default. |
-| **Seccomp Profile** | `seccomp_profile = "/usr/share/containers/seccomp.json"` | Enforces the runtime default seccomp profile (`RuntimeDefault`). |
-| **Namespace Isolation** | `cgroupns`, `ipcns`, `pidns`, `utsns = "private"` | Enforces private container namespaces (host namespaces are forbidden in restricted profiles). |
-
-### macOS Podman Machine Integration
-
-On macOS, the dotfiles installer script (`brew/podman.sh`) automates the machine lifecycle:
-
-1. Deploys `containers/containers.conf` to `~/.config/containers/containers.conf` on the host.
-2. Initializing `podman machine init` automatically mounts `~/.config/containers` into `/etc/containers` inside the Fedora CoreOS VM.
-3. Automatically symlinks `/etc/containers/containers.conf` to the VM user's config (`~core/.config/containers/containers.conf`) and restarts the Podman API service so all container executions immediately enforce these constraints.
-
----
-
-## Testing & Validation Process
-
-This repository defines a 3-tier testing process to validate container security, manifest generation, and runtime compatibility from local development through to production cluster deployment.
-
-```
-┌─────────────────────────┐     ┌─────────────────────────┐     ┌─────────────────────────┐
-│ Tier 1: Local Container │ ──> │ Tier 2: Podman Play     │ ──> │ Tier 3: K8s Cluster     │
-│ Fast local prototyping  │     │ Validate K8s manifests  │     │ Live Helm verification  │
-│ (compose.yml)           │     │ (podman play kube)      │     │ (helm install)          │
-└─────────────────────────┘     └─────────────────────────┘     └─────────────────────────┘
-```
-
-### Tier 1: Local Container Validation (`compose.yml`)
-
-The [`compose.yml`](compose.yml) configuration runs the service container locally using Podman Compose:
-
-```sh
-# Start container in detached mode
-mise run compose
-# or: podman compose up -d
-
-# View container logs
-mise run logs
-# or: podman compose logs -f
-
-# Verify connectivity
-curl http://localhost:8080
-
-# Stop container
-mise run down
-# or: podman compose down
-```
-
-**What this verifies:**
-- Unprivileged user execution without host root privileges.
-- Unprivileged port binding on port `8080`.
-- Health check verification and local volume mount handling.
-
----
-
-### Tier 2: Local Kubernetes Manifest Testing (`mise run play`)
-
-Before deploying to an actual Kubernetes cluster, you can test the rendered Kubernetes manifests locally using Podman's built-in `play kube` feature.
-
-```sh
-# Render templates and play Kubernetes manifests locally
-mise run play
-
-# Teardown the played pod and resources
-mise run play-d
-```
-
-**How `mise run play` works:**
-1. Triggers the dependent task `mise run helm-t`, which executes:
-   ```sh
-   helm dependency build chart/
-   helm template test chart/ > rendered.yaml
-   ```
-2. Executes `podman play kube rendered.yaml --publish-all`, which:
-   - Reads the multi-document Kubernetes YAML (`Deployment`, `Service`).
-   - Creates a local Podman pod matching the Kubernetes `Deployment` specification.
-   - Applies the pod's `securityContext` (`runAsNonRoot: true`, capabilities drop, seccomp profile).
-   - Exposes container port `8080`.
-
-**Inspecting the local play deployment:**
-```sh
-# View running pods created by play kube
-podman pod ps
-
-# View container status within the pod
-podman ps --filter "pod=lab-service"
-
-# Verify service response
-curl http://localhost:8080
-
-# Check container logs within the pod
-podman logs -f lab-service-pod-lab-service
-```
-
-**Teardown:**
-```sh
-mise run play-d
-# or: podman play kube rendered.yaml --down
-```
-
----
-
-### Tier 3: Cluster Deployment & Testing on Kubernetes (`mise run helm-i`)
-
-The final phase validates the workload on a live Kubernetes cluster. This tests real-world Pod Security Admission (PSA) enforcement, network routing, and container startup under production constraints.
-
-#### 1. Cluster Prerequisites & Configuration
-
-Ensure your `kubectl` context points to your Kubernetes cluster:
-```sh
-kubectl config current-context
-```
-
-Verify that the target namespace enforces the `restricted` Pod Security Standard:
-```sh
-kubectl get ns default --show-labels
-# Should include:
-# pod-security.kubernetes.io/enforce=restricted
-# pod-security.kubernetes.io/enforce-version=latest
-```
-
-#### 2. Linting & Template Validation
-
-Run the linter and inspect the generated manifests before cluster deployment:
-```sh
-mise run helm-l
-mise run helm-t
-
-```
-
-#### 3. Deploying to the Cluster
-
-Install the Helm chart release:
-```sh
-mise run helm-i
-# or: helm install test chart/
-```
-
-#### 4. Verifying PSS Compliance & Health
-
-Check the pod status and verify that Kubernetes Pod Security Admission (PSA) allowed the pod to run:
-
-```sh
-# Check pod deployment status
-kubectl get pods -l app=lab-service
-
-# Inspect pod details and events for security policy rejections
-kubectl describe pod -l app=lab-service
-```
-
-> [!TIP]
-> If your namespace enforces the `restricted` Pod Security Standard and there are non-compliant settings (such as missing `runAsNonRoot` or un-dropped capabilities), `kubectl describe pod` will show warning events from the `pod-security` admission controller.
-
-Check the application logs:
-```sh
-kubectl logs -l app=lab-service -f
-```
-
-Verify service access via port-forwarding:
-```sh
-# Forward port 8080 from the cluster pod
-kubectl port-forward svc/lab-service 8080:8080
-
-# In a separate shell, test HTTP response
-curl http://localhost:8080
-```
-
-#### 5. Uninstalling from the Cluster
-
-When testing is complete, clean up the release:
-```sh
-mise run helm-u
-# or: helm uninstall test
-```
-
----
-
-## Local Development & Tasks
+## Quick Start & Tasks
 
 ### Setup
 
@@ -288,18 +96,20 @@ Run tasks with `mise run <task>`:
 
 | Task | Description | Command |
 |---|---|---|
-| `install` | Install tools and set up git hooks | `hk install --mise` |
+| `install` | Install tools, set up git hooks, and apply GitHub repo settings | `hk install --mise` (depends on `repo-settings`) |
+| `repo-settings` | Enable delete-branch-on-merge, security alerts, and branch ruleset via `gh` | `gh repo edit ...` |
 | `hk` (or `check`) | Run all linters and hook checks | `hk check --all` |
 | `compose` | Start local container stack with Podman Compose | `podman compose up -d` |
 | `down` | Stop local Podman Compose stack | `podman compose down` |
 | `logs` | View Podman Compose logs | `podman compose logs -f` |
 | `play` | Test Helm chart manifests locally with Podman Play Kube | `podman play kube rendered.yaml --publish-all` |
 | `play-d` | Stop and remove Podman Play Kube pods | `podman play kube rendered.yaml --down` |
-| `helm-d` | Build Helm chart dependencies | `helm dependency build chart/` |
-| `helm-l` | Lint Helm chart | `helm lint chart/` |
-| `helm-t` | Render Helm chart templates to `rendered.yaml` | `helm template test chart/ > rendered.yaml` |
-| `helm-i` | Install Helm chart to current Kubernetes cluster | `helm install test chart/` |
+| `helm-d` | Build Helm chart dependencies | `helm dependency build deploy/helm/` |
+| `helm-l` | Lint Helm chart | `helm lint deploy/helm/` |
+| `helm-t` | Render Helm chart templates to `rendered.yaml` | `helm template test deploy/helm/ > rendered.yaml` |
+| `helm-i` | Install Helm chart to current Kubernetes cluster | `helm install test deploy/helm/` |
 | `helm-u` | Uninstall Helm chart release from cluster | `helm uninstall test` |
+| `trivy-config` | Scan `deploy/` for IaC misconfigurations | `trivy config --severity CRITICAL,HIGH --exit-code 1 deploy` |
 | `trivy-fs` | Scan repository filesystem for security vulnerabilities | `trivy fs .` |
 
 ---
@@ -312,7 +122,10 @@ Commits must follow the [Conventional Commits](https://www.conventionalcommits.o
 - `feat!: breaking change` -> Triggers a **major** release.
 - `chore:`, `docs:`, `ci:`, `test:`, `refactor:` -> Maintenance changes (no release bump).
 
-Upon merging to `main`, the `release.yml` workflow automatically computes the next version, updates `version` and `appVersion` in `chart/Chart.yaml`, creates a Git tag, publishes a GitHub Release, and packages and pushes the Helm chart to GHCR.
+Upon merging to `main`, the `release.yml` workflow automatically computes the next version, updates `version` and `appVersion` in `deploy/helm/Chart.yaml`, creates a Git tag, publishes a GitHub Release, and runs a Helm packaging dry-run.
+
+> [!IMPORTANT]
+> **Helm Dry-Run Enabled**: Because `deploy/helm/` currently holds the placeholder `lab-service` chart (this repository's live cluster assets are in `bootstrap/` and `clusters/`), the `helm` job in [`.github/workflows/release.yml`](.github/workflows/release.yml) has `dry-run: true` so placeholder charts are not published to GHCR. Remove `dry-run: true` if you replace `deploy/helm/` with a publishable chart.
 
 ## Support
 
