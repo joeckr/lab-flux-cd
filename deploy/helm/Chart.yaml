@@ -2,8 +2,8 @@ apiVersion: v2
 name: flux-cd
 description: Helm wrapper chart overriding Docker Hardened Images (DHI) Flux CD
 type: application
-version: 0.2.1
-appVersion: "0.2.1"
+version: 0.2.2
+appVersion: "0.2.2"
 dependencies:
   - name: flux-chart
     alias: flux2
