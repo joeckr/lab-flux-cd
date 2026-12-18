@@ -22,8 +22,6 @@ jobs:
     uses: joeckr/ci-templates/.github/workflows/push-helm-ghcr.yml@9a23f12f3f03799869346584899266c7708e7506  # v1.27.0
     with:
       charts-dir: 'deploy/helm'
-      # Remove dry-run once this repository hosts a publishable Helm chart
-      dry-run: true
     secrets:
       dhi-username: ${{ secrets.DHI_USERNAME }}
       dhi-token: ${{ secrets.DHI_TOKEN }}
