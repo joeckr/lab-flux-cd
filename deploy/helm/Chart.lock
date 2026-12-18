@@ -1,0 +1,6 @@
+dependencies:
+- name: flux-chart
+  repository: oci://dhi.io
+  version: 2.20.0
+digest: sha256:9a3aeb044098274c1c931c640d52eae0b57a08a5ea027913d6d08c2aec8d0a37
+generated: "2026-12-18T07:24:14.258001-05:00"

@@ -1,6 +1,11 @@
 apiVersion: v2
-name: lab-service
-description: Helm chart for experimenting with new services in a lab environment
+name: lab-flux-cd
+description: Helm wrapper chart overriding Docker Hardened Images (DHI) Flux CD
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
+dependencies:
+  - name: flux-chart
+    alias: flux2
+    version: "2.20.0"
+    repository: "oci://dhi.io"
