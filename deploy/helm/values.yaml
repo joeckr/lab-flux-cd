@@ -1,6 +1,8 @@
 # Overrides for Docker Hardened Images (DHI) Flux CD Helm chart (oci://dhi.io/flux-chart)
 flux2:
   installCRDs: true
+  # Required when pulling from dhi.io or a private registry
+  imagePullSecrets: []
 
   helmController:
     create: true
